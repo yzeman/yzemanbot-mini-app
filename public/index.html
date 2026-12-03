@@ -1553,6 +1553,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         
         let activeTask = null, taskStartTime = null, timerInterval = null, taskCompleted = false, visibilityHandler = null;
+        let websiteVisitWasHidden = false;
         
         function cleanupTimer() {
             if (timerInterval) clearInterval(timerInterval);
@@ -1694,9 +1695,19 @@ document.addEventListener('DOMContentLoaded', function() {
             activeTask = taskKey;
             taskStartTime = Date.now();
             taskCompleted = false;
+            websiteVisitWasHidden = false;
             openTaskUrl(task);
             visibilityHandler = function() {
+                if (document.visibilityState === 'hidden') {
+                    if (taskKey === 'website') websiteVisitWasHidden = true;
+                    return;
+                }
                 if (document.visibilityState === 'visible') {
+                    if (taskKey === 'website' && !websiteVisitWasHidden) {
+                        cleanupTimer();
+                        showNotification('Open the YzeUpdates page to start your 2-minute visit.', true);
+                        return;
+                    }
                     const elapsed = Math.floor((Date.now() - taskStartTime) / 1000);
                     if (elapsed < task.time && !taskCompleted) {
                         cleanupTimer();
@@ -1709,6 +1720,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const elapsed = Math.floor((Date.now() - taskStartTime) / 1000);
                 const remaining = Math.max(0, task.time - elapsed);
                 if (remaining <= 0 && !taskCompleted) {
+                    if (taskKey === 'website' && !websiteVisitWasHidden) return;
                     taskCompleted = true;
                     cleanupTimer();
                     const success = taskKey === 'website'
