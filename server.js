@@ -2139,7 +2139,7 @@ app.post('/api/complete-website-visit', verifyTelegramData, async (req, res) => 
     if (!inserted.rows.length) {
       await client.query('ROLLBACK');
       transactionStarted = false;
-      return res.status(409).json({ success: false, error: 'This website visit has already been claimed.' });
+      return res.json({ success: true, alreadyClaimed: true, reward: 0, message: 'This visit has already been credited.' });
     }
     await client.query(
       'UPDATE users SET coins = coins + $1, total_coins_earned = total_coins_earned + $1 WHERE id = $2',
