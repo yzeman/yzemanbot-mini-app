@@ -1699,11 +1699,11 @@ document.addEventListener('DOMContentLoaded', function() {
             timerInterval = null;
             document.getElementById('timerPopup')?.classList.remove('active');
             activeTask = null;
-            activeWebsiteVisitToken = null;
-            taskCompleted = false;
-        }
-        
-        function cancelTask(manual) {
+            activeWebsiteVisitToken = null;
+            taskCompleted = false;
+        }
+        
+        function cancelTask(manual) {
             if (activeTask === 'website' && activeWebsiteVisitToken) {
                 endWebsiteVisitOnServer(activeWebsiteVisitToken);
             }
