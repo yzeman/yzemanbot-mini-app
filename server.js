@@ -311,7 +311,6 @@ async function initDB() {
         UNIQUE(user_id, task_name)
       )
     `);
-
     // Auditable history for every Visit Website attempt, independent of reward records.
     await client.query(`
       CREATE TABLE IF NOT EXISTS website_visit_attempts (
@@ -3079,8 +3078,8 @@ app.post('/api/end-website-visit', verifyTelegramData, async (req, res) => {
   }
 });
 
-// ============================================
-// ADMIN ENDPOINTS
+// ============================================
+// ADMIN ENDPOINTS
 // ============================================
 
 app.use('/api/admin', verifyAdmin);
@@ -3094,7 +3093,6 @@ app.get('/api/admin/analysis/website-visits', async (req, res) => {
            duration_seconds = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - started_at)))::int)
        WHERE status = 'pending' AND started_at < NOW() - INTERVAL '15 minutes'`
     );
-
     const summaryResult = await pool.query(`
       SELECT COUNT(*)::int AS total_attempts,
         COUNT(*) FILTER (WHERE status = 'success')::int AS successful,
