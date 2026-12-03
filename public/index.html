@@ -516,7 +516,97 @@
         .tiktok i { color: #000000; }
         .telegram i { color: #26A5E4; }
         .game i { color: #FF5722; }
+
         .website i { color: var(--primary); }
+
+        /* Premium YzeUpdates reward card: prominent without overpowering the dashboard */
+        .website-reward-card {
+            grid-column: 1 / -1;
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            min-height: 88px;
+            padding: 14px 16px;
+            text-align: left;
+            border: 1px solid rgba(255, 215, 0, 0.28);
+            background: linear-gradient(115deg, rgba(255, 215, 0, 0.095), rgba(255, 255, 255, 0.035) 48%, var(--darker));
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+        }
+        .website-reward-card:hover {
+            background: linear-gradient(115deg, rgba(255, 215, 0, 0.14), rgba(255, 255, 255, 0.045) 48%, #1e2a4a);
+            border-color: rgba(255, 215, 0, 0.48);
+            transform: translateY(-1px);
+        }
+        .website-reward-card .website-icon {
+            width: 46px;
+            height: 46px;
+            flex: 0 0 46px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 13px;
+            background: rgba(255, 215, 0, 0.12);
+            border: 1px solid rgba(255, 215, 0, 0.18);
+        }
+        .website-reward-card .website-icon i {
+            margin: 0;
+            font-size: 21px;
+            color: var(--gold);
+        }
+        .website-reward-copy { flex: 1; min-width: 0; }
+        .website-reward-card .task-name {
+            margin: 0 0 4px;
+            font-size: 14px;
+            font-weight: 650;
+            color: var(--light);
+        }
+        .website-reward-card .website-description {
+            color: rgba(255, 255, 255, 0.66);
+            font-size: 11px;
+            line-height: 1.4;
+        }
+        .website-reward-action {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 6px;
+            flex: 0 0 auto;
+        }
+        .website-reward-card .task-reward {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 9px;
+            border-radius: 20px;
+            background: rgba(255, 215, 0, 0.13);
+            border: 1px solid rgba(255, 215, 0, 0.24);
+            color: var(--gold);
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .website-reward-cta {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            color: rgba(255, 255, 255, 0.78);
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.45px;
+            white-space: nowrap;
+        }
+        .website-reward-cta i { font-size: 10px; margin: 0; color: var(--gold); }
+        @media (max-width: 360px) {
+            .website-reward-card { gap: 9px; padding: 12px; }
+            .website-reward-card .website-icon { width: 40px; height: 40px; flex-basis: 40px; }
+            .website-reward-card .task-name { font-size: 13px; }
+            .website-reward-card .website-description { font-size: 10px; }
+            .website-reward-card .task-reward { padding: 5px 7px; font-size: 11px; }
+            .website-reward-cta { font-size: 9px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .website-reward-card { transition: none; }
+        }
         
         .referral-section, .wallet-section, .bonus-section {
             background: var(--darker);
@@ -997,7 +1087,17 @@
         <div class="section-title"><i class="fas fa-tasks"></i><span>Quick Tasks</span></div>
         <div class="task-grid">
             <div class="task-card game" id="taskGame"><i class="fas fa-gamepad"></i><div class="task-name">Play & Earn</div><div class="task-reward">+1000 COINS</div></div>
-            <div class="task-card website" id="taskWebsite"><i class="fas fa-globe"></i><div class="task-name">Visit Website</div><div class="task-reward">+50 COINS</div></div>
+            <div class="task-card website website-reward-card" id="taskWebsite">
+                <div class="website-icon"><i class="fas fa-globe" aria-hidden="true"></i></div>
+                <div class="website-reward-copy">
+                    <div class="task-name">Explore YzeUpdates</div>
+                    <div class="website-description">Discover tech news, AI tools and useful digital guides.</div>
+                </div>
+                <div class="website-reward-action">
+                    <div class="task-reward">+50 COINS</div>
+                    <div class="website-reward-cta">VISIT NOW <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></div>
+                </div>
+            </div>
         </div>
         
         <div class="section-title"><i class="fas fa-share-alt"></i><span>Follow & Earn</span></div>
