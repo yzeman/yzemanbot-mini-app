@@ -2193,14 +2193,15 @@ app.post('/api/complete-task', verifyTelegramData, async (req, res) => {
     await awardReferralCommission(client, userId, coins);
     await trackMonthlyEarnings(client, userId, coins);
     
-    const socialTasks = ['YouTube', 'twitter', 'facebook', 'instagram', 'tiktok', 'telegram'];
-const completed = await client.query(
-    'SELECT task_name FROM social_tasks WHERE user_id = $1 AND task_name = ANY($2::text[])', 
-    [userId, socialTasks]
-);
-if (completed.rows.length === socialTasks.length) {
-    await awardAchievement(userId, 'Social Butterfly', client);
-}
+    // Match task names case-insensitively so legacy 'YouTube' and current 'youtube' records both count.
+    const socialTasks = ['youtube', 'twitter', 'facebook', 'instagram', 'tiktok', 'telegram'];
+    const completed = await client.query(
+      'SELECT COUNT(DISTINCT LOWER(task_name)) AS completed FROM social_tasks WHERE user_id = $1 AND LOWER(task_name) = ANY($2::text[])',
+      [userId, socialTasks]
+    );
+    if (Number(completed.rows[0]?.completed || 0) === socialTasks.length) {
+      await awardAchievement(userId, 'Social Butterfly', client);
+    }
     
     await client.query('COMMIT');
     res.json({ success: true, message: `+${coins} COINS earned!` });
