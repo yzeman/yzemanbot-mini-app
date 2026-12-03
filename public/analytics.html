@@ -1003,6 +1003,8 @@ async function loadWebsiteVisits() {
       '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
     }[ch]));
     const dateText = value => value ? new Date(value).toLocaleString() : '—';
+    const durationText = (seconds, status) => status === 'pending' ? 'In progress' :
+      seconds == null ? '—' : Math.floor(Number(seconds) / 60) + 'm ' + (Number(seconds) % 60) + 's';
     const statusText = value => ({
       success:'Successful', failed:'Failed', abandoned:'Abandoned',
       expired:'Expired', pending:'Pending'
@@ -1012,7 +1014,7 @@ async function loadWebsiteVisits() {
         <table class="cohort-table" style="min-width:760px;text-align:left;">
           <thead><tr>
             <th style="text-align:left;">User</th><th>Attempts</th><th>Successful</th>
-            <th>Failed</th><th>Abandoned</th><th>Last visit</th><th>Last status</th>
+            <th>Failed</th><th>Abandoned</th><th>Last visit</th><th>Last duration</th><th>Last status</th>
           </tr></thead>
           <tbody>
             ${websiteVisitUsers.map(u => {
@@ -1030,6 +1032,7 @@ async function loadWebsiteVisits() {
                 <td style="color:var(--danger);">${Number(u.failed || 0)}</td>
                 <td>${Number(u.abandoned || 0) + Number(u.expired || 0)}</td>
                 <td style="white-space:normal;min-width:145px;">${esc(dateText(u.last_attempt_at))}</td>
+                <td>${esc(durationText(u.last_duration_seconds, u.last_status))}</td>
                 <td>${esc(status)}</td>
               </tr>`;
             }).join('')}
