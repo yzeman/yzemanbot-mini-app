@@ -521,7 +521,7 @@
 
         /* Premium YzeUpdates reward card: prominent without overpowering the dashboard */
         .website-reward-card {
-            grid-column: 1 / -1;
+            width: 100%;
             display: flex;
             align-items: center;
             gap: 13px;
@@ -531,6 +531,19 @@
             border: 1px solid rgba(255, 215, 0, 0.28);
             background: linear-gradient(115deg, rgba(255, 215, 0, 0.095), rgba(255, 255, 255, 0.035) 48%, var(--darker));
             box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+            margin: 0 0 18px;
+            animation: websiteRewardGlow 3.2s ease-in-out infinite;
+        }
+        @keyframes websiteRewardGlow {
+            0%, 100% { border-color: rgba(255, 215, 0, 0.24); box-shadow: 0 0 0 rgba(255, 215, 0, 0); }
+            50% { border-color: rgba(255, 215, 0, 0.52); box-shadow: 0 0 14px rgba(255, 215, 0, 0.10); }
+        }
+        .website-reward-card .website-icon i {
+            animation: websiteIconFloat 2.8s ease-in-out infinite;
+        }
+        @keyframes websiteIconFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-2px); }
         }
         .website-reward-card:hover {
             background: linear-gradient(115deg, rgba(255, 215, 0, 0.14), rgba(255, 255, 255, 0.045) 48%, #1e2a4a);
@@ -605,7 +618,7 @@
             .website-reward-cta { font-size: 9px; }
         }
         @media (prefers-reduced-motion: reduce) {
-            .website-reward-card { transition: none; }
+            .website-reward-card, .website-reward-card .website-icon i { animation: none; transition: none; }
         }
         
         .referral-section, .wallet-section, .bonus-section {
@@ -1077,27 +1090,23 @@
             </div>
         </div>
         
+        <div class="task-card website website-reward-card" id="taskWebsite">
+            <div class="website-icon"><i class="fas fa-globe" aria-hidden="true"></i></div>
+            <div class="website-reward-copy">
+                <div class="task-name">Explore YzeUpdates</div>
+                <div class="website-description">Discover tech news, AI tools and useful digital guides.</div>
+            </div>
+            <div class="website-reward-action">
+                <div class="task-reward">+50 COINS</div>
+                <div class="website-reward-cta">VISIT NOW <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></div>
+            </div>
+        </div>
+
         <div class="ad-card" id="watchAdBtn">
             <i class="fas fa-play-circle"></i>
             <h3>Watch Ad</h3>
             <p>Watch a short video to earn COINS</p>
             <div class="ad-reward"><span id="adReward">5.00</span> COINS</div>
-        </div>
-        
-        <div class="section-title"><i class="fas fa-tasks"></i><span>Quick Tasks</span></div>
-        <div class="task-grid">
-            <div class="task-card game" id="taskGame"><i class="fas fa-gamepad"></i><div class="task-name">Play & Earn</div><div class="task-reward">+1000 COINS</div></div>
-            <div class="task-card website website-reward-card" id="taskWebsite">
-                <div class="website-icon"><i class="fas fa-globe" aria-hidden="true"></i></div>
-                <div class="website-reward-copy">
-                    <div class="task-name">Explore YzeUpdates</div>
-                    <div class="website-description">Discover tech news, AI tools and useful digital guides.</div>
-                </div>
-                <div class="website-reward-action">
-                    <div class="task-reward">+50 COINS</div>
-                    <div class="website-reward-cta">VISIT NOW <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></div>
-                </div>
-            </div>
         </div>
         
         <div class="section-title"><i class="fas fa-share-alt"></i><span>Follow & Earn</span></div>
