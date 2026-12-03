@@ -317,7 +317,9 @@
                    d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
         }
 
-        function getTypeLabel(type) {
+        function getTypeLabel(type, tx) {
+            // Website visits are stored as task rewards; distinguish the +50 website reward.
+            if (type === 'task' && Number(tx?.amount) === 50) return 'Website Visited';
             const labels = {
                 'ad': 'Watched Ad',
                 'daily': 'Daily Reward',
@@ -442,7 +444,7 @@
                             <i class="fas ${getIcon(tx.type)}"></i>
                         </div>
                         <div class="tx-info">
-                            <div class="tx-type">${getTypeLabel(tx.type)}</div>
+                            <div class="tx-type">${getTypeLabel(tx.type, tx)}</div>
                             <div class="tx-desc">${getDescription(tx)}</div>
                             <div class="tx-date">${formatDate(tx.created_at)}</div>
                         </div>
