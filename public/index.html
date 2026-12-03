@@ -1691,6 +1691,7 @@ document.addEventListener('DOMContentLoaded', function() {
         
         let activeTask = null, taskStartTime = null, timerInterval = null, taskCompleted = false, visibilityHandler = null;
         let websiteVisitWasHidden = false;
+        let activeWebsiteVisitToken = null;
         
         function cleanupTimer() {
             if (timerInterval) clearInterval(timerInterval);
@@ -1698,10 +1699,14 @@ document.addEventListener('DOMContentLoaded', function() {
             timerInterval = null;
             document.getElementById('timerPopup')?.classList.remove('active');
             activeTask = null;
+            activeWebsiteVisitToken = null;
             taskCompleted = false;
         }
         
         function cancelTask(manual) {
+            if (activeTask === 'website' && activeWebsiteVisitToken) {
+                endWebsiteVisitOnServer(activeWebsiteVisitToken);
+            }
             cleanupTimer();
             if (manual !== false) showNotification('Task cancelled. No reward.', true);
         }
@@ -1719,6 +1724,19 @@ document.addEventListener('DOMContentLoaded', function() {
                 throw new Error(data.error || 'Could not start website visit.');
             }
             return data;
+        }
+
+        async function endWebsiteVisitOnServer(visitToken) {
+            try {
+                const initData = (tg && tg.initData) || '';
+                await fetch('/api/end-website-visit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ initData, visitToken })
+                });
+            } catch (e) {
+                console.warn('Could not record incomplete website visit:', e);
+            }
         }
 
         async function completeWebsiteVisitOnServer(visitToken, retryCount = 0) {
@@ -1830,6 +1848,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
             activeTask = taskKey;
+            activeWebsiteVisitToken = taskKey === 'website' ? task.visitToken : null;
             taskStartTime = Date.now();
             taskCompleted = false;
             websiteVisitWasHidden = false;
@@ -1841,12 +1860,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
                 if (document.visibilityState === 'visible') {
                     if (taskKey === 'website' && !websiteVisitWasHidden) {
+                        endWebsiteVisitOnServer(task.visitToken);
                         cleanupTimer();
                         showNotification('Open the YzeUpdates page to start your 1-minute visit.', true);
                         return;
                     }
                     const elapsed = Math.floor((Date.now() - taskStartTime) / 1000);
                     if (elapsed < task.time && !taskCompleted) {
+                        if (taskKey === 'website') endWebsiteVisitOnServer(task.visitToken);
                         cleanupTimer();
                         showNotification(taskKey === 'website' ? 'Please spend the full 1 minute on the website before returning.' : 'Task incomplete - follow the rules.', true);
                     }
