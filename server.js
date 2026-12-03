@@ -2058,8 +2058,118 @@ app.post('/api/wheel-status', verifyTelegramData, async (req, res) => {
 // ============================================
 // TASK COMPLETION ENDPOINT (WITH TRACKING)
 // ============================================
+// Website visits are repeatable: each server-issued visit can earn 50 coins
+// after at least 120 seconds. A unique nonce is stored in social_tasks to prevent replay.
+const WEBSITE_VISIT_URL = 'https://yzeupdates.onrender.com/articles.html';
+const WEBSITE_VISIT_REWARD = 50;
+const WEBSITE_VISIT_MIN_SECONDS = 120;
+const WEBSITE_VISIT_MAX_AGE_SECONDS = 15 * 60;
+
+function signWebsiteVisitPayload(payload) {
+  const secret = process.env.BOT_TOKEN;
+  if (!secret) throw new Error('Website visit signing is not configured');
+  const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  return `${encoded}.${signature}`;
+}
+
+function verifyWebsiteVisitToken(token) {
+  if (typeof token !== 'string' || token.length > 2048 || !process.env.BOT_TOKEN) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, suppliedSignature] = parts;
+  const expected = crypto.createHmac('sha256', process.env.BOT_TOKEN).update(encoded).digest();
+  let supplied;
+  try { supplied = Buffer.from(suppliedSignature, 'base64url'); } catch (_) { return null; }
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!payload || !Number.isSafeInteger(payload.userId) || !Number.isSafeInteger(payload.startedAt) ||
+        typeof payload.nonce !== 'string' || !/^[a-f0-9]{32}$/.test(payload.nonce)) return null;
+    return payload;
+  } catch (_) { return null; }
+}
+
+app.post('/api/start-website-visit', verifyTelegramData, async (req, res) => {
+  try {
+    const telegramId = req.telegramUser.id;
+    const userResult = await pool.query('SELECT id FROM users WHERE telegram_id = $1', [telegramId]);
+    if (!userResult.rows.length) return res.status(404).json({ success: false, error: 'User not found.' });
+    const payload = {
+      userId: userResult.rows[0].id,
+      startedAt: Math.floor(Date.now() / 1000),
+      nonce: crypto.randomBytes(16).toString('hex')
+    };
+    const visitToken = signWebsiteVisitPayload(payload);
+    res.json({ success: true, url: WEBSITE_VISIT_URL, visitToken, minimumSeconds: WEBSITE_VISIT_MIN_SECONDS });
+  } catch (err) {
+    console.error('Start website visit error:', err);
+    res.status(500).json({ success: false, error: 'Could not start website visit.' });
+  }
+});
+
+app.post('/api/complete-website-visit', verifyTelegramData, async (req, res) => {
+  const client = await pool.connect();
+  let transactionStarted = false;
+  try {
+    const telegramId = req.telegramUser.id;
+    const userResult = await client.query('SELECT id FROM users WHERE telegram_id = $1', [telegramId]);
+    if (!userResult.rows.length) return res.status(404).json({ success: false, error: 'User not found.' });
+    const userId = userResult.rows[0].id;
+    const payload = verifyWebsiteVisitToken(req.body.visitToken);
+    const now = Math.floor(Date.now() / 1000);
+    if (!payload || payload.userId !== userId) {
+      return res.status(400).json({ success: false, error: 'Invalid website visit. Please start again.' });
+    }
+    const elapsed = now - payload.startedAt;
+    if (elapsed < WEBSITE_VISIT_MIN_SECONDS) {
+      return res.status(400).json({ success: false, error: 'Please complete the full 2-minute website visit.' });
+    }
+    if (elapsed > WEBSITE_VISIT_MAX_AGE_SECONDS) {
+      return res.status(400).json({ success: false, error: 'This website visit expired. Please start again.' });
+    }
+
+    await client.query('BEGIN');
+    transactionStarted = true;
+    const visitKey = `website_visit:${payload.nonce}`;
+    const inserted = await client.query(
+      'INSERT INTO social_tasks (user_id, task_name) VALUES ($1, $2) ON CONFLICT (user_id, task_name) DO NOTHING RETURNING id',
+      [userId, visitKey]
+    );
+    if (!inserted.rows.length) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return res.status(409).json({ success: false, error: 'This website visit has already been claimed.' });
+    }
+    await client.query(
+      'UPDATE users SET coins = coins + $1, total_coins_earned = total_coins_earned + $1 WHERE id = $2',
+      [WEBSITE_VISIT_REWARD, userId]
+    );
+    await client.query(
+      'INSERT INTO ad_rewards (user_id, reward_amount, ad_type) VALUES ($1, $2, $3)',
+      [userId, WEBSITE_VISIT_REWARD, 'task']
+    );
+    await awardReferralCommission(client, userId, WEBSITE_VISIT_REWARD);
+    await trackMonthlyEarnings(client, userId, WEBSITE_VISIT_REWARD);
+    await client.query('COMMIT');
+    transactionStarted = false;
+    res.json({ success: true, reward: WEBSITE_VISIT_REWARD, message: '+50 COINS earned for visiting YzeUpdates!' });
+  } catch (err) {
+    if (transactionStarted) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+    }
+    console.error('Complete website visit error:', err);
+    res.status(500).json({ success: false, error: 'Could not confirm website visit. Please try again.' });
+  } finally {
+    client.release();
+  }
+});
+
 app.post('/api/complete-task', verifyTelegramData, async (req, res) => {
   const { taskName, coins } = req.body;
+  if (taskName === 'website' || taskName === 'website_visit' || String(taskName || '').startsWith('website_visit:')) {
+    return res.status(400).json({ error: 'Website rewards must be claimed through the timed website visit.' });
+  }
   const telegramId = req.telegramUser.id;
   const client = await pool.connect();
   try {
