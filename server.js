@@ -2059,10 +2059,10 @@ app.post('/api/wheel-status', verifyTelegramData, async (req, res) => {
 // TASK COMPLETION ENDPOINT (WITH TRACKING)
 // ============================================
 // Website visits are repeatable: each server-issued visit can earn 50 coins
-// after at least 120 seconds. A unique nonce is stored in social_tasks to prevent replay.
+// after at least 60 seconds. A unique nonce is stored in social_tasks to prevent replay.
 const WEBSITE_VISIT_URL = 'https://yzeupdates.onrender.com/articles.html';
 const WEBSITE_VISIT_REWARD = 50;
-const WEBSITE_VISIT_MIN_SECONDS = 120;
+const WEBSITE_VISIT_MIN_SECONDS = 60;
 const WEBSITE_VISIT_MAX_AGE_SECONDS = 15 * 60;
 
 function signWebsiteVisitPayload(payload) {
@@ -2123,7 +2123,7 @@ app.post('/api/complete-website-visit', verifyTelegramData, async (req, res) => 
     }
     const elapsed = now - payload.startedAt;
     if (elapsed < WEBSITE_VISIT_MIN_SECONDS) {
-      return res.status(400).json({ success: false, error: 'Please complete the full 2-minute website visit.' });
+      return res.status(400).json({ success: false, error: 'Please complete the full 1-minute website visit.' });
     }
     if (elapsed > WEBSITE_VISIT_MAX_AGE_SECONDS) {
       return res.status(400).json({ success: false, error: 'This website visit expired. Please start again.' });
