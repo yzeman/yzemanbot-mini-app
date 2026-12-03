@@ -134,6 +134,25 @@ body {
     </div>
   </div>
 
+  <!-- Website Visit Tracking -->
+  <div class="section">
+    <div class="section-title"><i class="fas fa-globe"></i> Website Visit Tracking</div>
+    <p style="font-size:11px;color:var(--gray);margin:-4px 0 12px;">
+      Tracks Visit Website attempts from this feature's rollout onward. Incomplete attempts that do not return are marked abandoned after the 15-minute claim window.
+    </p>
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="kpi"><div class="kpi-value" id="websiteVisitTotal">--</div><div class="kpi-label">Total Attempts</div></div>
+      <div class="kpi"><div class="kpi-value" id="websiteVisitSuccess">--</div><div class="kpi-label">Successful (1 min+)</div></div>
+      <div class="kpi"><div class="kpi-value" id="websiteVisitFailed">--</div><div class="kpi-label">Failed (Under 1 min)</div></div>
+      <div class="kpi"><div class="kpi-value" id="websiteVisitAbandoned">--</div><div class="kpi-label">Abandoned / Expired</div></div>
+    </div>
+    <div style="font-size:11px;color:var(--gray);margin:4px 0 10px;" id="websiteVisitPending">Pending attempts: --</div>
+    <input id="websiteVisitSearch" type="search" placeholder="Search name, username or Telegram ID"
+      oninput="filterWebsiteVisits(this.value)"
+      style="width:100%;padding:11px;border-radius:9px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#fff;margin-bottom:10px;font-size:12px;">
+    <div id="websiteVisitTable"><div class="loading">Loading website visit records...</div></div>
+  </div>
+
   <!-- Withdrawal Pipeline -->
   <div class="section">
     <div class="section-title"><i class="fas fa-wallet"></i> Withdrawal Pipeline</div>
@@ -363,7 +382,8 @@ async function loadAll() {
     loadFeatureAdoption(),
     loadSecurity(),
     loadAdHealth(),
-    loadTournament()
+    loadTournament(),
+    loadWebsiteVisits()
     // loadBlocked() is manual
   ]);
 }
@@ -946,6 +966,85 @@ async function loadBlocked() {
   } catch (e) {
     console.error('Scan error:', e);
     container.innerHTML = '<div class="loading" style="color:var(--danger);">Scan took too long or failed. Try again later.</div>';
+  }
+}
+
+// ============================================
+// Website Visit Tracking
+// ============================================
+let websiteVisitUsers = [];
+
+function filterWebsiteVisits(value) {
+  const query = String(value || '').trim().toLowerCase();
+  document.querySelectorAll('#websiteVisitTable tbody tr').forEach(row => {
+    row.style.display = row.dataset.search.includes(query) ? '' : 'none';
+  });
+}
+
+async function loadWebsiteVisits() {
+  const container = document.getElementById('websiteVisitTable');
+  try {
+    const data = await api('/api/admin/analysis/website-visits');
+    const summary = data.summary || {};
+    document.getElementById('websiteVisitTotal').textContent = Number(summary.total_attempts || 0).toLocaleString();
+    document.getElementById('websiteVisitSuccess').textContent = Number(summary.successful || 0).toLocaleString();
+    document.getElementById('websiteVisitFailed').textContent = Number(summary.failed || 0).toLocaleString();
+    document.getElementById('websiteVisitAbandoned').textContent =
+      (Number(summary.abandoned || 0) + Number(summary.expired || 0)).toLocaleString();
+    document.getElementById('websiteVisitPending').textContent =
+      'Pending attempts: ' + Number(summary.pending || 0).toLocaleString();
+
+    websiteVisitUsers = Array.isArray(data.users) ? data.users : [];
+    if (!websiteVisitUsers.length) {
+      container.innerHTML = '<p class="loading">No website visit attempts recorded yet. New attempts will appear here.</p>';
+      return;
+    }
+    const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+    }[ch]));
+    const dateText = value => value ? new Date(value).toLocaleString() : '—';
+    const durationText = (seconds, status) => status === 'pending' ? 'In progress' :
+      seconds == null ? '—' : Math.floor(Number(seconds) / 60) + 'm ' + (Number(seconds) % 60) + 's';
+    const statusText = value => ({
+      success:'Successful', failed:'Failed', abandoned:'Abandoned',
+      expired:'Expired', pending:'Pending'
+    }[value] || '—');
+    container.innerHTML = `
+      <div style="overflow-x:auto;">
+        <table class="cohort-table" style="min-width:760px;text-align:left;">
+          <thead><tr>
+            <th style="text-align:left;">User</th><th>Attempts</th><th>Successful</th>
+            <th>Failed</th><th>Abandoned</th><th>Last visit</th><th>Last duration</th><th>Last status</th>
+          </tr></thead>
+          <tbody>
+            ${websiteVisitUsers.map(u => {
+              const name = u.first_name || 'User';
+              const username = u.username ? '@' + u.username : '';
+              const search = [name, username, u.telegram_id].join(' ').toLowerCase();
+              const status = statusText(u.last_status);
+              return `<tr data-search="${esc(search)}">
+                <td style="text-align:left;white-space:normal;">
+                  <strong>${esc(name)}</strong><br>
+                  <span style="color:#888;font-size:10px;">${esc(username)} ${u.telegram_id ? '· ' + esc(u.telegram_id) : ''}</span>
+                </td>
+                <td>${Number(u.total_attempts || 0)}</td>
+                <td style="color:var(--success);">${Number(u.successful || 0)}</td>
+                <td style="color:var(--danger);">${Number(u.failed || 0)}</td>
+                <td>${Number(u.abandoned || 0) + Number(u.expired || 0)}</td>
+                <td style="white-space:normal;min-width:145px;">${esc(dateText(u.last_attempt_at))}</td>
+                <td>${esc(durationText(u.last_duration_seconds, u.last_status))}</td>
+                <td>${esc(status)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+      <p style="font-size:10px;color:var(--gray);margin-top:8px;">Times are shown in your device's local timezone. Latest 1,000 users with visit activity are listed.</p>
+    `;
+    filterWebsiteVisits(document.getElementById('websiteVisitSearch')?.value || '');
+  } catch (e) {
+    console.error('Website visit tracking error:', e);
+    container.innerHTML = '<p class="loading" style="color:var(--danger);">Could not load website visit records. Refresh and try again.</p>';
   }
 }
 

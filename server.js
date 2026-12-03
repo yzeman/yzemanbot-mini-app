@@ -311,6 +311,21 @@ async function initDB() {
         UNIQUE(user_id, task_name)
       )
     `);
+    // Auditable history for every Visit Website attempt, independent of reward records.
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS website_visit_attempts (
+        id BIGSERIAL PRIMARY KEY,
+        nonce VARCHAR(32) NOT NULL UNIQUE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        started_at TIMESTAMPTZ NOT NULL,
+        finished_at TIMESTAMPTZ,
+        duration_seconds INTEGER,
+        status TEXT NOT NULL DEFAULT 'pending'
+          CHECK (status IN ('pending', 'success', 'failed', 'abandoned', 'expired'))
+      )
+    `);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_website_visit_attempts_user_started ON website_visit_attempts(user_id, started_at DESC)`);
+    await client.query(`CREATE INDEX IF NOT EXISTS idx_website_visit_attempts_status_started ON website_visit_attempts(status, started_at)`);
 
     await client.query(`
       CREATE TABLE IF NOT EXISTS referral_commissions (
@@ -2100,6 +2115,10 @@ app.post('/api/start-website-visit', verifyTelegramData, async (req, res) => {
       startedAt: Math.floor(Date.now() / 1000),
       nonce: crypto.randomBytes(16).toString('hex')
     };
+    await pool.query(
+      'INSERT INTO website_visit_attempts (nonce, user_id, started_at) VALUES ($1, $2, to_timestamp($3))',
+      [payload.nonce, payload.userId, payload.startedAt]
+    );
     const visitToken = signWebsiteVisitPayload(payload);
     res.json({ success: true, url: WEBSITE_VISIT_URL, visitToken, minimumSeconds: WEBSITE_VISIT_MIN_SECONDS });
   } catch (err) {
@@ -2123,9 +2142,19 @@ app.post('/api/complete-website-visit', verifyTelegramData, async (req, res) => 
     }
     const elapsed = now - payload.startedAt;
     if (elapsed < WEBSITE_VISIT_MIN_SECONDS) {
+      await pool.query(
+        `UPDATE website_visit_attempts SET status = 'failed', finished_at = NOW(), duration_seconds = $1
+         WHERE nonce = $2 AND user_id = $3 AND status = 'pending'`,
+        [Math.max(0, elapsed), payload.nonce, userId]
+      );
       return res.status(400).json({ success: false, error: 'Please complete the full 1-minute website visit.' });
     }
     if (elapsed > WEBSITE_VISIT_MAX_AGE_SECONDS) {
+      await pool.query(
+        `UPDATE website_visit_attempts SET status = 'expired', finished_at = NOW(), duration_seconds = $1
+         WHERE nonce = $2 AND user_id = $3 AND status = 'pending'`,
+        [elapsed, payload.nonce, userId]
+      );
       return res.status(400).json({ success: false, error: 'This website visit expired. Please start again.' });
     }
 
@@ -2151,6 +2180,12 @@ app.post('/api/complete-website-visit', verifyTelegramData, async (req, res) => 
     );
     await awardReferralCommission(client, userId, WEBSITE_VISIT_REWARD);
     await trackMonthlyEarnings(client, userId, WEBSITE_VISIT_REWARD);
+    await client.query(
+      `UPDATE website_visit_attempts
+       SET status = 'success', finished_at = NOW(), duration_seconds = $1
+       WHERE nonce = $2 AND user_id = $3 AND status = 'pending'`,
+      [elapsed, payload.nonce, userId]
+    );
     await client.query('COMMIT');
     transactionStarted = false;
     res.json({ success: true, reward: WEBSITE_VISIT_REWARD, message: '+50 COINS earned for visiting YzeUpdates!' });
@@ -3016,11 +3051,88 @@ app.post('/api/withdraw', verifyTelegramData, async (req, res) => {
   } finally { client.release(); }
 });
 
+// Mark a visit as failed (returned before 60 seconds) or abandoned (cancelled after 60 seconds).
+app.post('/api/end-website-visit', verifyTelegramData, async (req, res) => {
+  try {
+    const telegramId = req.telegramUser.id;
+    const userResult = await pool.query('SELECT id FROM users WHERE telegram_id = $1', [telegramId]);
+    if (!userResult.rows.length) return res.status(404).json({ success: false, error: 'User not found.' });
+    const userId = userResult.rows[0].id;
+    const payload = verifyWebsiteVisitToken(req.body.visitToken);
+    if (!payload || payload.userId !== userId) {
+      return res.status(400).json({ success: false, error: 'Invalid website visit.' });
+    }
+    const elapsed = Math.max(0, Math.floor(Date.now() / 1000) - payload.startedAt);
+    const status = elapsed < WEBSITE_VISIT_MIN_SECONDS ? 'failed' : 'abandoned';
+    const updated = await pool.query(
+      `UPDATE website_visit_attempts
+       SET status = $1, finished_at = NOW(), duration_seconds = $2
+       WHERE nonce = $3 AND user_id = $4 AND status = 'pending'
+       RETURNING status`,
+      [status, elapsed, payload.nonce, userId]
+    );
+    res.json({ success: true, status: updated.rows[0]?.status || 'already_recorded' });
+  } catch (err) {
+    console.error('End website visit error:', err);
+    res.status(500).json({ success: false, error: 'Could not record website visit.' });
+  }
+});
+
 // ============================================
 // ADMIN ENDPOINTS
 // ============================================
 
 app.use('/api/admin', verifyAdmin);
+
+// Website visit analytics: stale attempts are marked abandoned after the 15-minute claim window.
+app.get('/api/admin/analysis/website-visits', async (req, res) => {
+  try {
+    await pool.query(
+      `UPDATE website_visit_attempts
+       SET status = 'abandoned', finished_at = NOW(),
+           duration_seconds = GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - started_at)))::int)
+       WHERE status = 'pending' AND started_at < NOW() - INTERVAL '15 minutes'`
+    );
+    const summaryResult = await pool.query(`
+      SELECT COUNT(*)::int AS total_attempts,
+        COUNT(*) FILTER (WHERE status = 'success')::int AS successful,
+        COUNT(*) FILTER (WHERE status = 'failed')::int AS failed,
+        COUNT(*) FILTER (WHERE status = 'abandoned')::int AS abandoned,
+        COUNT(*) FILTER (WHERE status = 'expired')::int AS expired,
+        COUNT(*) FILTER (WHERE status = 'pending')::int AS pending
+      FROM website_visit_attempts
+    `);
+    const usersResult = await pool.query(`
+      SELECT u.telegram_id, u.first_name, u.username,
+        COUNT(v.id)::int AS total_attempts,
+        COUNT(v.id) FILTER (WHERE v.status = 'success')::int AS successful,
+        COUNT(v.id) FILTER (WHERE v.status = 'failed')::int AS failed,
+        COUNT(v.id) FILTER (WHERE v.status = 'abandoned')::int AS abandoned,
+        COUNT(v.id) FILTER (WHERE v.status = 'expired')::int AS expired,
+        COUNT(v.id) FILTER (WHERE v.status = 'pending')::int AS pending,
+        latest.started_at AS last_attempt_at,
+        latest.status AS last_status,
+        latest.duration_seconds AS last_duration_seconds
+      FROM website_visit_attempts v
+      JOIN users u ON u.id = v.user_id
+      LEFT JOIN LATERAL (
+        SELECT started_at, status, duration_seconds
+        FROM website_visit_attempts
+        WHERE user_id = u.id
+        ORDER BY started_at DESC, id DESC
+        LIMIT 1
+      ) latest ON TRUE
+      GROUP BY u.id, u.telegram_id, u.first_name, u.username,
+        latest.started_at, latest.status, latest.duration_seconds
+      ORDER BY latest.started_at DESC NULLS LAST
+      LIMIT 1000
+    `);
+    res.json({ summary: summaryResult.rows[0], users: usersResult.rows });
+  } catch (err) {
+    console.error('Website visit analytics error:', err);
+    res.status(500).json({ error: 'Failed to load website visit analytics.' });
+  }
+});
 
 app.get('/api/admin/teams', verifyAdmin, async (req, res) => {
   try {
