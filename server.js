@@ -2059,7 +2059,7 @@ app.post('/api/wheel-status', verifyTelegramData, async (req, res) => {
 // TASK COMPLETION ENDPOINT (WITH TRACKING)
 // ============================================
 // Website visits are repeatable: each server-issued visit can earn 50 coins
-// after at least 120 seconds. A unique nonce is stored in social_tasks to prevent replay.
+// after at least 60 seconds. A unique nonce is stored in social_tasks to prevent replay.
 const WEBSITE_VISIT_URL = 'https://yzeupdates.onrender.com/articles.html';
 const WEBSITE_VISIT_REWARD = 50;
 const WEBSITE_VISIT_MIN_SECONDS = 60;
