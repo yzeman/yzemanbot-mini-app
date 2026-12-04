@@ -1014,7 +1014,7 @@
         @keyframes websiteRewardPop { from { opacity:0; transform:translateY(22px) scale(.82); } to { opacity:1; transform:translateY(0) scale(1); } }
         @keyframes websiteRewardGlow { from { transform:translateX(-8%); opacity:.55; } to { transform:translateX(8%); opacity:1; } }
         @keyframes websiteRewardCoin { 0%,100% { transform:rotateY(0) scale(1); } 50% { transform:rotateY(18deg) scale(1.06); } }
-        @keyframes websiteRewardBurst { 0% { transform:translate(-50%,-50%) rotate(0) scale(.5); opacity:1; } 100% { transform:translate(var(--burst-x),var(--burst-y)) rotate(180deg) scale(1.25); opacity:0; } }
+        @keyframes websiteRewardBurst { 0% { transform:translate(-50%,-50%) rotate(0) scale(.5); opacity:1; } 100% { transform:translate(calc(-50% + var(--burst-x)),calc(-50% + var(--burst-y))) rotate(180deg) scale(1.25); opacity:0; } }
         @media (prefers-reduced-motion:reduce) { .website-reward-celebration,.website-reward-celebration-card,.website-reward-celebration-card::before,.website-reward-coin,.website-reward-spark { animation:none !important; } }
 </style>
 </head>
@@ -1718,8 +1718,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 spark.className = 'website-reward-spark';
                 spark.textContent = symbol;
                 const angle = (Math.PI * 2 * index) / 8;
-                spark.style.setProperty('--burst-x', `${Math.cos(angle) * 145 - 50}%`);
-                spark.style.setProperty('--burst-y', `${Math.sin(angle) * 125 - 50}%`);
+                spark.style.setProperty('--burst-x', `${Math.cos(angle) * 145}px`);
+                spark.style.setProperty('--burst-y', `${Math.sin(angle) * 125}px`);
                 card.appendChild(spark);
                 window.setTimeout(() => spark.remove(), 1250);
             });
