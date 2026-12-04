@@ -1804,8 +1804,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
                 const data = await res.json();
                 if (res.ok && data.success) {
-                    if (Number(data.reward) > 0) showWebsiteRewardCelebration(data.reward);
-                    else showNotification(data.message || 'This visit has already been credited.', false);
+                    if (Number(data.reward) > 0) {
+                        if (typeof window.countVisitWebsiteTowardAdStreak === 'function') {
+                            window.countVisitWebsiteTowardAdStreak();
+                        }
+                        showWebsiteRewardCelebration(data.reward);
+                    } else {
+                        showNotification(data.message || 'This visit has already been credited.', false);
+                    }
                     if (window.refreshUser) await window.refreshUser();
                     return true;
                 }
