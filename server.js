@@ -2223,6 +2223,14 @@ app.post('/api/claim-ad-goal', verifyTelegramData, async (req, res) => {
     return res.status(400).json({ success: false, error: 'Ad goal period does not match your current local period.' });
   }
 
+  const [periodYear, periodMonth, periodDay] = periodKey.split('-').map(Number);
+  const periodStartMs = Date.UTC(periodYear, periodMonth - 1, periodDay) + offset * 60000;
+  const periodDays = goalType === 'daily' ? 1 : 7;
+  const periodEndMs = periodStartMs + periodDays * 86400000;
+  const periodStart = new Date(periodStartMs);
+  const periodEnd = new Date(periodEndMs);
+  const sqlTimestamp = value => value.toISOString().slice(0, 19).replace('T', ' ');
+
   const client = await pool.connect();
   let transactionStarted = false;
   try {
@@ -2238,6 +2246,28 @@ app.post('/api/claim-ad-goal', verifyTelegramData, async (req, res) => {
       return res.status(404).json({ success: false, error: 'User not found.' });
     }
     const userId = userResult.rows[0].id;
+    const progressResult = await client.query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM ad_rewards
+         WHERE user_id = $1 AND ad_type = 'ad'
+           AND created_at >= $2::timestamp AND created_at < $3::timestamp)
+        + 2 * (SELECT COUNT(*)::int FROM website_visit_attempts
+               WHERE user_id = $1 AND status = 'success'
+                 AND finished_at >= $4::timestamptz AND finished_at < $5::timestamptz)
+        AS progress
+    `, [
+      userId,
+      sqlTimestamp(periodStart),
+      sqlTimestamp(periodEnd),
+      periodStart.toISOString(),
+      periodEnd.toISOString()
+    ]);
+    const requiredProgress = goalType === 'daily' ? 100 : 1000;
+    if (Number(progressResult.rows[0]?.progress || 0) < requiredProgress) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return res.status(400).json({ success: false, error: 'The ad progress goal has not been reached yet.' });
+    }
     const taskKey = 'ad_goal:' + goalType + ':' + periodKey;
     const inserted = await client.query(
       'INSERT INTO social_tasks (user_id, task_name) VALUES ($1, $2) ON CONFLICT (user_id, task_name) DO NOTHING RETURNING id',
