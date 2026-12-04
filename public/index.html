@@ -480,47 +480,6 @@
         .ad-card p { font-size: 14px; opacity: 0.9; }
         .ad-reward { font-size: 28px; font-weight: bold; margin: 15px 0 5px; }
 
-        /* Premium Watch Ads card */
-        .ad-card.watch-ad-card {
-            display: grid; grid-template-columns: 54px minmax(0, 1fr) auto;
-            align-items: center; gap: 13px; min-height: 98px; padding: 15px 16px;
-            margin: 0 0 20px; text-align: left; color: #fff;
-            background: linear-gradient(115deg, #263653 0%, #17243b 56%, #111a2c 100%);
-            border: 1px solid rgba(255, 215, 0, 0.38);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.07);
-            position: relative; overflow: hidden; isolation: isolate;
-            animation: watchAdCardPulse 2.8s ease-in-out infinite;
-        }
-        .ad-card.watch-ad-card::before {
-            content: ''; position: absolute; inset: -70% -45%; z-index: -1; pointer-events: none;
-            background: radial-gradient(ellipse at center, rgba(255,215,0,0.19), transparent 58%);
-            animation: watchAdCardShimmer 5s ease-in-out infinite;
-        }
-        .watch-ad-icon {
-            width: 52px; height: 52px; display: flex; align-items: center; justify-content: center;
-            border-radius: 16px; color: #171d2b;
-            background: linear-gradient(145deg, #ffe98a, #e7a91b);
-            box-shadow: 0 4px 14px rgba(255,190,35,0.22);
-        }
-        .watch-ad-icon i { font-size: 23px; margin: 0; }
-        .watch-ad-copy { min-width: 0; }
-        .watch-ad-eyebrow { display: block; margin-bottom: 3px; color: #f5d875; font-size: 9px; font-weight: 800; letter-spacing: 1.15px; }
-        .watch-ad-copy h3 { margin: 0 0 3px; color: #fff; font-size: 17px; line-height: 1.2; }
-        .watch-ad-copy p { margin: 0; color: rgba(255,255,255,0.72); font-size: 11px; line-height: 1.35; }
-        .watch-ad-payout { min-width: 76px; padding: 9px 10px; border: 1px solid rgba(255,215,0,0.34); border-radius: 13px; background: rgba(255,215,0,0.09); text-align: center; }
-        .watch-ad-payout #adReward { display: block; color: #ffdf69; font-size: 21px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-        .watch-ad-unit { display: block; margin-top: 3px; color: rgba(255,255,255,0.82); font-size: 9px; font-weight: 800; letter-spacing: 0.8px; }
-        .ad-card.watch-ad-card:hover { transform: translateY(-2px); background: linear-gradient(115deg, #2b3e5e, #192943 56%, #121e32); }
-        .ad-card.watch-ad-card:active { transform: scale(0.99); }
-        @keyframes watchAdCardPulse { 0%,100% { box-shadow: 0 8px 24px rgba(0,0,0,0.22), 0 0 0 0 rgba(255,215,0,0.12); } 50% { box-shadow: 0 8px 25px rgba(0,0,0,0.25), 0 0 0 5px rgba(255,215,0,0); } }
-        @keyframes watchAdCardShimmer { 0%,100% { transform: translateX(-8%) rotate(-8deg); opacity: .45; } 50% { transform: translateX(8%) rotate(8deg); opacity: 1; } }
-        @media (max-width: 360px) {
-            .ad-card.watch-ad-card { grid-template-columns: 45px minmax(0,1fr) auto; gap: 9px; padding: 13px 11px; }
-            .watch-ad-icon { width: 44px; height: 44px; border-radius: 13px; }
-            .watch-ad-copy h3 { font-size: 15px; } .watch-ad-copy p { font-size: 10px; }
-            .watch-ad-payout { min-width: 66px; padding: 8px 7px; } .watch-ad-payout #adReward { font-size: 19px; }
-        }
-        @media (prefers-reduced-motion: reduce) { .ad-card.watch-ad-card, .ad-card.watch-ad-card::before { animation: none; transition: none; } }
         .task-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
@@ -1189,17 +1148,11 @@
             </div>
         </div>
 
-        <div class="ad-card watch-ad-card" id="watchAdBtn" role="button" tabindex="0" aria-label="Watch an ad and earn coins">
-            <div class="watch-ad-icon"><i class="fas fa-play"></i></div>
-            <div class="watch-ad-copy">
-                <span class="watch-ad-eyebrow">WATCH &amp; EARN</span>
-                <h3>Watch Ads</h3>
-                <p>Watch a short video and earn rewards</p>
-            </div>
-            <div class="watch-ad-payout">
-                <span id="adReward">5.00</span>
-                <span class="watch-ad-unit" id="adRewardUnit">COINS</span>
-            </div>
+        <div class="ad-card" id="watchAdBtn">
+            <i class="fas fa-play-circle"></i>
+            <h3>Watch Ad</h3>
+            <p>Watch a short video to earn COINS</p>
+            <div class="ad-reward"><span id="adReward">5.00</span> <span id="adRewardUnit">COINS</span></div>
         </div>
         
         <div class="section-title"><i class="fas fa-share-alt"></i><span>Follow & Earn</span></div>
