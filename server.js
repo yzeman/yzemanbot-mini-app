@@ -2200,6 +2200,110 @@ app.post('/api/complete-website-visit', verifyTelegramData, async (req, res) => 
   }
 });
 
+// Claim a reached daily or weekly ad-progress goal exactly once per user period.
+app.post('/api/claim-ad-goal', verifyTelegramData, async (req, res) => {
+  const { goalType, periodKey, timezoneOffset } = req.body || {};
+  const rewards = { daily: 1000, weekly: 5000 };
+  if (!Object.prototype.hasOwnProperty.call(rewards, goalType) || !isValidDailyLocalDate(periodKey)) {
+    return res.status(400).json({ success: false, error: 'Invalid ad goal claim.' });
+  }
+  const offset = Number(timezoneOffset);
+  if (!Number.isInteger(offset) || Math.abs(offset) > 840) {
+    return res.status(400).json({ success: false, error: 'Invalid timezone.' });
+  }
+  const localNow = new Date(Date.now() - offset * 60000);
+  const localToday = localNow.toISOString().slice(0, 10);
+  let expectedPeriod = localToday;
+  if (goalType === 'weekly') {
+    const weekStart = new Date(Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate()));
+    weekStart.setUTCDate(weekStart.getUTCDate() - weekStart.getUTCDay());
+    expectedPeriod = weekStart.toISOString().slice(0, 10);
+  }
+  if (periodKey !== expectedPeriod) {
+    return res.status(400).json({ success: false, error: 'Ad goal period does not match your current local period.' });
+  }
+
+  const [periodYear, periodMonth, periodDay] = periodKey.split('-').map(Number);
+  const periodStartMs = Date.UTC(periodYear, periodMonth - 1, periodDay) + offset * 60000;
+  const periodDays = goalType === 'daily' ? 1 : 7;
+  const periodEndMs = periodStartMs + periodDays * 86400000;
+  const periodStart = new Date(periodStartMs);
+  const periodEnd = new Date(periodEndMs);
+  const sqlTimestamp = value => value.toISOString().slice(0, 19).replace('T', ' ');
+
+  const client = await pool.connect();
+  let transactionStarted = false;
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
+    const userResult = await client.query(
+      'SELECT id FROM users WHERE telegram_id = $1 FOR UPDATE',
+      [req.telegramUser.id]
+    );
+    if (!userResult.rows.length) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return res.status(404).json({ success: false, error: 'User not found.' });
+    }
+    const userId = userResult.rows[0].id;
+    const progressResult = await client.query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM ad_rewards
+         WHERE user_id = $1 AND ad_type = 'ad'
+           AND created_at >= $2::timestamp AND created_at < $3::timestamp)
+        + 2 * (SELECT COUNT(*)::int FROM website_visit_attempts
+               WHERE user_id = $1 AND status = 'success'
+                 AND finished_at >= $4::timestamptz AND finished_at < $5::timestamptz)
+        AS progress
+    `, [
+      userId,
+      sqlTimestamp(periodStart),
+      sqlTimestamp(periodEnd),
+      periodStart.toISOString(),
+      periodEnd.toISOString()
+    ]);
+    const requiredProgress = goalType === 'daily' ? 100 : 1000;
+    if (Number(progressResult.rows[0]?.progress || 0) < requiredProgress) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return res.status(400).json({ success: false, error: 'The ad progress goal has not been reached yet.' });
+    }
+    const taskKey = 'ad_goal:' + goalType + ':' + periodKey;
+    const inserted = await client.query(
+      'INSERT INTO social_tasks (user_id, task_name) VALUES ($1, $2) ON CONFLICT (user_id, task_name) DO NOTHING RETURNING id',
+      [userId, taskKey]
+    );
+    if (!inserted.rows.length) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+      return res.json({ success: true, alreadyClaimed: true, reward: 0, goalType });
+    }
+
+    const reward = rewards[goalType];
+    await client.query(
+      'UPDATE users SET coins = coins + $1, total_coins_earned = total_coins_earned + $1 WHERE id = $2',
+      [reward, userId]
+    );
+    await client.query(
+      'INSERT INTO ad_rewards (user_id, reward_amount, ad_type) VALUES ($1, $2, $3)',
+      [userId, reward, goalType + '_goal']
+    );
+    await awardReferralCommission(client, userId, reward);
+    await trackMonthlyEarnings(client, userId, reward);
+    await client.query('COMMIT');
+    transactionStarted = false;
+    return res.json({ success: true, claimed: true, goalType, reward });
+  } catch (err) {
+    if (transactionStarted) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+    }
+    console.error('Ad goal claim error:', err);
+    return res.status(500).json({ success: false, error: 'Could not claim ad goal reward.' });
+  } finally {
+    client.release();
+  }
+});
+
 app.post('/api/complete-task', verifyTelegramData, async (req, res) => {
   const { taskName, coins } = req.body;
   if (taskName === 'website' || taskName === 'website_visit' || String(taskName || '').startsWith('website_visit:')) {
@@ -2272,7 +2376,7 @@ app.post('/api/leaderboard/top-earners', verifyTelegramData, async (req, res) =>
     const requestedTier = String(req.body?.tier || 'all');
     const tier = ['Fresher', 'Brute', 'Silver', 'Gold', 'Platinum'].includes(requestedTier) ? requestedTier : 'all';
     const telegramId = req.telegramUser.id;
-    const types = ['ad', 'daily', 'wheel', 'achievement', 'task', 'referral_commission', 'bonus', 'admin_add'];
+    const types = ['ad', 'daily', 'daily_goal', 'weekly_goal', 'wheel', 'achievement', 'task', 'referral_commission', 'bonus', 'admin_add'];
     const base = `
       WITH totals AS (
         SELECT u.id, u.username, u.first_name, u.photo_url, u.tier, u.referrals,
@@ -2529,7 +2633,7 @@ app.post('/api/tournament/standings', verifyTelegramData, async (req, res) => {
       JOIN users u ON tp.user_id = u.id
       LEFT JOIN ad_rewards ar ON u.id = ar.user_id 
         AND ar.created_at >= $2
-        AND ar.ad_type IN ('ad', 'daily', 'wheel', 'task')
+        AND ar.ad_type IN ('ad', 'daily', 'daily_goal', 'weekly_goal', 'wheel', 'task')
       WHERE tp.tournament_id = $1
       GROUP BY u.id
       ORDER BY weekly_coins DESC

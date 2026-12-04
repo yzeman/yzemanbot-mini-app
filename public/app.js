@@ -870,7 +870,57 @@ function updateAdStats() {
 
 // A credited Visit Website reward contributes to streak and daily/weekly progress,
 // but it is not a video ad and must never increase totalAdsWatched.
-function updateVisitWebsiteStreakStats() {
+function localGoalDateKey(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return year + '-' + month + '-' + day;
+}
+
+async function claimReachedAdGoals() {
+    const goals = [];
+    if (adsWatchedToday >= COIN_ECONOMY.DAILY_AD_GOAL && !dailyGoalClaimed) {
+        goals.push({ type: 'daily', periodKey: localGoalDateKey() });
+    }
+    if (adsWatchedWeek >= COIN_ECONOMY.WEEKLY_AD_GOAL && !weeklyGoalClaimed) {
+        const weekStart = new Date();
+        weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+        goals.push({ type: 'weekly', periodKey: localGoalDateKey(weekStart) });
+    }
+
+    let earnedAny = false;
+    for (const goal of goals) {
+        try {
+            const result = await apiCall('/api/claim-ad-goal', {
+                initData: tg.initData,
+                goalType: goal.type,
+                periodKey: goal.periodKey,
+                timezoneOffset: new Date().getTimezoneOffset()
+            });
+            if (result?.success) {
+                if (goal.type === 'daily') {
+                    dailyGoalClaimed = true;
+                    localStorage.setItem('dailyGoalClaimed', 'true');
+                } else {
+                    weeklyGoalClaimed = true;
+                    localStorage.setItem('weeklyGoalClaimed', 'true');
+                }
+                const reward = Number(result.reward) || 0;
+                if (reward > 0) {
+                    earnedAny = true;
+                    showNotification(goal.type === 'daily'
+                        ? '🎯 Daily goal reached! +' + reward + ' COINS'
+                        : '🏆 Weekly goal reached! +' + reward + ' COINS');
+                }
+            }
+        } catch (err) {
+            console.warn('Could not claim ' + goal.type + ' ad goal yet:', err.message);
+        }
+    }
+    if (earnedAny && typeof refreshUser === 'function') await refreshUser();
+}
+
+async function updateVisitWebsiteStreakStats() {
     const visitDate = new Date().toDateString();
     if (lastAdDate !== visitDate) {
         adsWatchedToday = 0;
@@ -898,7 +948,8 @@ function updateVisitWebsiteStreakStats() {
     localStorage.setItem('adsWatchedWeek', String(adsWatchedWeek));
     localStorage.setItem('lastAdDate', lastAdDate);
     updateAdStreakDisplay();
-    console.log(`📊 Visit Website streak progress: streak=${adStreak}, today=${adsWatchedToday}, week=${adsWatchedWeek}; video-ad totals unchanged.`);
+    console.log('Visit Website streak progress: streak=' + adStreak + ', today=' + adsWatchedToday + ', week=' + adsWatchedWeek + '; video-ad totals unchanged.');
+    await claimReachedAdGoals();
 }
 window.countVisitWebsiteTowardAdStreak = updateVisitWebsiteStreakStats;
 
@@ -938,43 +989,27 @@ async function preloadMonetagAd() {
 }
 
 async function awardAdReward() {
-    const { finalReward, luckyType, multiplier } = calculateAdReward();
+    const { finalReward, luckyType } = calculateAdReward();
     updateAdStats();
     const streakBonus = checkAndAwardStreakBonus();
     const milestoneBonus = checkAndAwardMilestones();
-    let totalCoins = finalReward + streakBonus + milestoneBonus;
-    
-    let dailyGoalBonus = 0, weeklyGoalBonus = 0;
-    if (adsWatchedToday >= COIN_ECONOMY.DAILY_AD_GOAL && !dailyGoalClaimed) {
-        dailyGoalBonus = COIN_ECONOMY.DAILY_AD_GOAL_REWARD;
-        dailyGoalClaimed = true;
-        localStorage.setItem('dailyGoalClaimed', 'true');
-        console.log(`📅 Daily goal reached! +${dailyGoalBonus} COINS`);
-    }
-    if (adsWatchedWeek >= COIN_ECONOMY.WEEKLY_AD_GOAL && !weeklyGoalClaimed) {
-        weeklyGoalBonus = COIN_ECONOMY.WEEKLY_AD_GOAL_REWARD;
-        weeklyGoalClaimed = true;
-        localStorage.setItem('weeklyGoalClaimed', 'true');
-        console.log(`📆 Weekly goal reached! +${weeklyGoalBonus} COINS`);
-    }
-    totalCoins += dailyGoalBonus + weeklyGoalBonus;
-    
+    const totalCoins = finalReward + streakBonus + milestoneBonus;
+
     let celebrationMsg = 'Ad Completed!';
     if (luckyType === 'epic') celebrationMsg = '🔥 EPIC AD! 25x REWARD! 🔥';
     else if (luckyType === 'mega') celebrationMsg = '🌟 MEGA AD! 10x REWARD! 🌟';
     else if (luckyType === 'golden') celebrationMsg = '⭐ GOLDEN AD! 5x REWARD! ⭐';
     else if (luckyType === 'lucky') celebrationMsg = '✨ LUCKY AD! 2x REWARD! ✨';
-    
-    console.log(`💰 Total reward: ${totalCoins} COINS (base: ${finalReward}, streak: ${streakBonus}, milestone: ${milestoneBonus}, daily: ${dailyGoalBonus}, weekly: ${weeklyGoalBonus})`);
-    
+
+    console.log('Video ad reward: ' + totalCoins + ' COINS (base: ' + finalReward + ', streak: ' + streakBonus + ', milestone: ' + milestoneBonus + ')');
     showCelebration(celebrationMsg, totalCoins);
     await addCoins(totalCoins, 'ad');
-    
-    if (streakBonus > 0) showNotification(`🔥 Streak bonus! +${streakBonus} COINS!`);
-    if (dailyGoalBonus > 0) showNotification(`🎯 Daily goal reached! +${dailyGoalBonus} COINS`);
-    if (weeklyGoalBonus > 0) showNotification(`🏆 Weekly goal reached! +${weeklyGoalBonus} COINS`);
-    if (milestoneBonus > 0) showNotification(`🎖️ Ad milestone! +${milestoneBonus} COINS`);
-    
+    // The server can verify the newly recorded video ad before paying a goal.
+    await claimReachedAdGoals();
+
+    if (streakBonus > 0) showNotification('🔥 Streak bonus! +' + streakBonus + ' COINS!');
+    if (milestoneBonus > 0) showNotification('🎖️ Ad milestone! +' + milestoneBonus + ' COINS');
+
     adPreloaded = false;
     setTimeout(() => preloadMonetagAd(), 2000);
 }
@@ -1300,6 +1335,7 @@ async function init() {
     if (currentUser) {
         updateUI();
         updateAdStreakDisplay();
+        await claimReachedAdGoals();
         loadWithdrawalHistory();
         loadBonusHistory();
         if (document.getElementById('streakCount')) loadDailyStats();
