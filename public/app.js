@@ -894,7 +894,8 @@ async function claimReachedAdGoals() {
             const result = await apiCall('/api/claim-ad-goal', {
                 initData: tg.initData,
                 goalType: goal.type,
-                periodKey: goal.periodKey
+                periodKey: goal.periodKey,
+                timezoneOffset: new Date().getTimezoneOffset()
             });
             if (result?.success) {
                 if (goal.type === 'daily') {
