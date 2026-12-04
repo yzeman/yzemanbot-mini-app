@@ -734,11 +734,11 @@ function updateUI() {
         referralReward.textContent = `${reward.toFixed(2)} COINS`;
     }
     
+    const reward = COIN_ECONOMY.AD_REWARDS[tier] || 0.2;
     const adReward = document.getElementById('adReward');
-    if (adReward) {
-        const reward = COIN_ECONOMY.AD_REWARDS[tier] || 0.2;
-        adReward.textContent = `${reward.toFixed(2)} COINS`;
-    }
+    if (adReward) adReward.textContent = reward.toFixed(2);
+    const adRewardUnit = document.getElementById('adRewardUnit');
+    if (adRewardUnit) adRewardUnit.textContent = reward === 1 ? 'COIN' : 'COINS';
     
     const referralLink = document.getElementById('referralLink');
     if (referralLink && currentUser.referral_code) {
