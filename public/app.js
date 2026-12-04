@@ -868,6 +868,40 @@ function updateAdStats() {
     console.log(`📊 Ad stats updated: streak=${adStreak}, total=${totalAdsWatched}, today=${adsWatchedToday}, week=${adsWatchedWeek}`);
 }
 
+// A credited Visit Website reward contributes to streak and daily/weekly progress,
+// but it is not a video ad and must never increase totalAdsWatched.
+function updateVisitWebsiteStreakStats() {
+    const visitDate = new Date().toDateString();
+    if (lastAdDate !== visitDate) {
+        adsWatchedToday = 0;
+        dailyGoalClaimed = false;
+        localStorage.setItem('dailyGoalClaimed', 'false');
+    }
+
+    const currentWeekStart = new Date();
+    currentWeekStart.setDate(currentWeekStart.getDate() - currentWeekStart.getDay());
+    const currentWeekStartStr = currentWeekStart.toDateString();
+    if ((localStorage.getItem('lastWeekStart') || '') !== currentWeekStartStr) {
+        adsWatchedWeek = 0;
+        weeklyGoalClaimed = false;
+        localStorage.setItem('weeklyGoalClaimed', 'false');
+        localStorage.setItem('lastWeekStart', currentWeekStartStr);
+    }
+
+    adStreak++;
+    adsWatchedToday++;
+    adsWatchedWeek++;
+    lastAdDate = visitDate;
+
+    localStorage.setItem('adStreak', String(adStreak));
+    localStorage.setItem('adsWatchedToday', String(adsWatchedToday));
+    localStorage.setItem('adsWatchedWeek', String(adsWatchedWeek));
+    localStorage.setItem('lastAdDate', lastAdDate);
+    updateAdStreakDisplay();
+    console.log(`📊 Visit Website streak progress: streak=${adStreak}, today=${adsWatchedToday}, week=${adsWatchedWeek}; video-ad totals unchanged.`);
+}
+window.countVisitWebsiteTowardAdStreak = updateVisitWebsiteStreakStats;
+
 // ============================================================
 // MONETAG REWARDED INTERSTITIAL INTEGRATION
 // ============================================================
