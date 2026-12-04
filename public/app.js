@@ -995,9 +995,6 @@ async function awardAdReward() {
     const milestoneBonus = checkAndAwardMilestones();
     const totalCoins = finalReward + streakBonus + milestoneBonus;
 
-    // Daily and weekly goal bonuses are claimed separately and idempotently.
-    await claimReachedAdGoals();
-
     let celebrationMsg = 'Ad Completed!';
     if (luckyType === 'epic') celebrationMsg = '🔥 EPIC AD! 25x REWARD! 🔥';
     else if (luckyType === 'mega') celebrationMsg = '🌟 MEGA AD! 10x REWARD! 🌟';
@@ -1007,6 +1004,8 @@ async function awardAdReward() {
     console.log('Video ad reward: ' + totalCoins + ' COINS (base: ' + finalReward + ', streak: ' + streakBonus + ', milestone: ' + milestoneBonus + ')');
     showCelebration(celebrationMsg, totalCoins);
     await addCoins(totalCoins, 'ad');
+    // The server can verify the newly recorded video ad before paying a goal.
+    await claimReachedAdGoals();
 
     if (streakBonus > 0) showNotification('🔥 Streak bonus! +' + streakBonus + ' COINS!');
     if (milestoneBonus > 0) showNotification('🎖️ Ad milestone! +' + milestoneBonus + ' COINS');
