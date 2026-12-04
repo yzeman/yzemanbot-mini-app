@@ -2074,10 +2074,10 @@ app.post('/api/wheel-status', verifyTelegramData, async (req, res) => {
 // TASK COMPLETION ENDPOINT (WITH TRACKING)
 // ============================================
 // Website visits are repeatable: each server-issued visit can earn 50 coins
-// after at least 60 seconds. A unique nonce is stored in social_tasks to prevent replay.
+// after at least 35 seconds. A unique nonce is stored in social_tasks to prevent replay.
 const WEBSITE_VISIT_URL = 'https://yzeupdates.onrender.com/articles.html';
 const WEBSITE_VISIT_REWARD = 50;
-const WEBSITE_VISIT_MIN_SECONDS = 60;
+const WEBSITE_VISIT_MIN_SECONDS = 35;
 const WEBSITE_VISIT_MAX_AGE_SECONDS = 15 * 60;
 
 function signWebsiteVisitPayload(payload) {
@@ -2147,7 +2147,7 @@ app.post('/api/complete-website-visit', verifyTelegramData, async (req, res) => 
          WHERE nonce = $2 AND user_id = $3 AND status = 'pending'`,
         [Math.max(0, elapsed), payload.nonce, userId]
       );
-      return res.status(400).json({ success: false, error: 'Please complete the full 1-minute website visit.' });
+      return res.status(400).json({ success: false, error: 'Please complete the 35-second website visit.' });
     }
     if (elapsed > WEBSITE_VISIT_MAX_AGE_SECONDS) {
       await pool.query(
@@ -3051,7 +3051,7 @@ app.post('/api/withdraw', verifyTelegramData, async (req, res) => {
   } finally { client.release(); }
 });
 
-// Mark a visit as failed (returned before 60 seconds) or abandoned (cancelled after 60 seconds).
+// Mark a visit as failed (returned before 35 seconds) or abandoned (cancelled after 35 seconds).
 app.post('/api/end-website-visit', verifyTelegramData, async (req, res) => {
   try {
     const telegramId = req.telegramUser.id;
