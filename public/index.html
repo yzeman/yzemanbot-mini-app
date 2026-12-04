@@ -1806,7 +1806,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (res.ok && data.success) {
                     if (Number(data.reward) > 0) {
                         if (typeof window.countVisitWebsiteTowardAdStreak === 'function') {
-                            window.countVisitWebsiteTowardAdStreak();
+                            await window.countVisitWebsiteTowardAdStreak();
                         }
                         showWebsiteRewardCelebration(data.reward);
                     } else {
