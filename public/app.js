@@ -1336,6 +1336,7 @@ async function init() {
     if (currentUser) {
         updateUI();
         updateAdStreakDisplay();
+        await claimReachedAdGoals();
         loadWithdrawalHistory();
         loadBonusHistory();
         if (document.getElementById('streakCount')) loadDailyStats();
