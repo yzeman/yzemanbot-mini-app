@@ -999,7 +999,24 @@
         .channel-banner .arrow { color: white; font-size: 20px; }
         
         .loading-text { color: var(--gray); font-size: 14px; }
-    </style>
+    
+        .website-reward-celebration { position:fixed; inset:0; z-index:2500; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(3,8,20,.82); backdrop-filter:blur(8px); animation:websiteRewardBackdrop .25s ease both; }
+        .website-reward-celebration-card { position:relative; width:min(100%,330px); overflow:hidden; text-align:center; padding:30px 24px 26px; border:1px solid rgba(255,215,0,.42); border-radius:24px; background:linear-gradient(155deg,#172747,#0c1428 72%); color:#fff; box-shadow:0 18px 65px rgba(0,0,0,.5),0 0 35px rgba(255,215,0,.15); animation:websiteRewardPop .48s cubic-bezier(.2,.9,.25,1.25) both; }
+        .website-reward-celebration-card::before { content:""; position:absolute; inset:-60% -30%; pointer-events:none; background:radial-gradient(circle,rgba(255,215,0,.2),transparent 58%); animation:websiteRewardGlow 2.4s ease-in-out infinite alternate; }
+        .website-reward-celebration-card > * { position:relative; z-index:1; }
+        .website-reward-coin { width:94px; height:94px; margin:0 auto 14px; display:grid; place-items:center; border-radius:50%; border:3px solid #ffe88a; color:#6b4300; font-size:38px; background:radial-gradient(circle at 32% 25%,#fff4b0,#ffd43b 48%,#d99a00); box-shadow:0 0 0 8px rgba(255,215,0,.10),0 9px 28px rgba(255,190,0,.28); animation:websiteRewardCoin 1.2s ease-in-out infinite; }
+        .website-reward-celebration-card h2 { margin:0 0 8px; color:#ffe27a; font-size:23px; }
+        .website-reward-amount { margin:0 0 8px; color:#fff; font-size:34px; font-weight:900; letter-spacing:.3px; }
+        .website-reward-caption { margin:0; color:#cbd5e1; font-size:14px; line-height:1.5; }
+        .website-reward-close { margin-top:22px; width:100%; border:0; border-radius:12px; padding:13px 18px; background:linear-gradient(100deg,#ffd54a,#f5a900); color:#251900; font-size:15px; font-weight:800; cursor:pointer; }
+        .website-reward-spark { position:absolute; z-index:2; top:50%; left:50%; font-size:21px; pointer-events:none; animation:websiteRewardBurst 1.15s ease-out forwards; }
+        @keyframes websiteRewardBackdrop { from { opacity:0; } to { opacity:1; } }
+        @keyframes websiteRewardPop { from { opacity:0; transform:translateY(22px) scale(.82); } to { opacity:1; transform:translateY(0) scale(1); } }
+        @keyframes websiteRewardGlow { from { transform:translateX(-8%); opacity:.55; } to { transform:translateX(8%); opacity:1; } }
+        @keyframes websiteRewardCoin { 0%,100% { transform:rotateY(0) scale(1); } 50% { transform:rotateY(18deg) scale(1.06); } }
+        @keyframes websiteRewardBurst { 0% { transform:translate(-50%,-50%) rotate(0) scale(.5); opacity:1; } 100% { transform:translate(var(--burst-x),var(--burst-y)) rotate(180deg) scale(1.25); opacity:0; } }
+        @media (prefers-reduced-motion:reduce) { .website-reward-celebration,.website-reward-celebration-card,.website-reward-celebration-card::before,.website-reward-coin,.website-reward-spark { animation:none !important; } }
+</style>
 </head>
 <body>
     <!-- Refresh Indicator -->
@@ -1673,6 +1690,42 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
         window.showNotification = showNotification;
+        function showWebsiteRewardCelebration(amount = 50) {
+            document.querySelector('.website-reward-celebration')?.remove();
+            const overlay = document.createElement('div');
+            overlay.className = 'website-reward-celebration';
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.setAttribute('aria-label', 'Website reward received');
+            const safeAmount = Math.max(0, Number(amount) || 50);
+            overlay.innerHTML = `
+                <div class="website-reward-celebration-card">
+                    <div class="website-reward-coin" aria-hidden="true"><i class="fas fa-coins"></i></div>
+                    <h2>Reward Received!</h2>
+                    <p class="website-reward-amount">+${safeAmount} COINS</p>
+                    <p class="website-reward-caption">Your 1-minute website visit is complete. Keep earning!</p>
+                    <button type="button" class="website-reward-close">Awesome!</button>
+                </div>`;
+            const close = () => { overlay.remove(); document.removeEventListener('keydown', onKeyDown); };
+            const onKeyDown = event => { if (event.key === 'Escape') close(); };
+            overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
+            overlay.querySelector('.website-reward-close').addEventListener('click', close);
+            document.addEventListener('keydown', onKeyDown);
+            document.body.appendChild(overlay);
+            const card = overlay.querySelector('.website-reward-celebration-card');
+            ['🪙','✨','💛','🪙','✦','🪙','✨','💰'].forEach((symbol,index) => {
+                const spark = document.createElement('span');
+                spark.className = 'website-reward-spark';
+                spark.textContent = symbol;
+                const angle = (Math.PI * 2 * index) / 8;
+                spark.style.setProperty('--burst-x', `${Math.cos(angle) * 145 - 50}%`);
+                spark.style.setProperty('--burst-y', `${Math.sin(angle) * 125 - 50}%`);
+                card.appendChild(spark);
+                window.setTimeout(() => spark.remove(), 1250);
+            });
+            overlay.querySelector('.website-reward-close').focus({ preventScroll:true });
+        }
+
         
         function openTaskUrl(task) {
             const tgWebApp = window.Telegram?.WebApp;
@@ -1750,7 +1803,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 });
                 const data = await res.json();
                 if (res.ok && data.success) {
-                    showNotification(data.message || '+50 COINS earned!', false);
+                    if (Number(data.reward) > 0) showWebsiteRewardCelebration(data.reward);
+                    else showNotification(data.message || 'This visit has already been credited.', false);
                     if (window.refreshUser) await window.refreshUser();
                     return true;
                 }
