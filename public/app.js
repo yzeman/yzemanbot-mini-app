@@ -888,9 +888,9 @@ function updateVisitWebsiteStreakStats() {
         localStorage.setItem('lastWeekStart', currentWeekStartStr);
     }
 
-    adStreak++;
-    adsWatchedToday++;
-    adsWatchedWeek++;
+    adStreak += 2;
+    adsWatchedToday += 2;
+    adsWatchedWeek += 2;
     lastAdDate = visitDate;
 
     localStorage.setItem('adStreak', String(adStreak));
