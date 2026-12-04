@@ -128,6 +128,8 @@
         }
         .tx-icon.ad { background: #2196F3; color: white; }
         .tx-icon.daily { background: #4CAF50; color: white; }
+        .tx-icon.daily_goal { background: #16A085; color: white; }
+        .tx-icon.weekly_goal { background: #8E44AD; color: white; }
         .tx-icon.wheel { background: #FF9800; color: white; }
         .tx-icon.achievement { background: #9C27B0; color: white; }
         .tx-icon.task { background: #00BCD4; color: white; }
@@ -323,6 +325,8 @@
             const labels = {
                 'ad': 'Watched Ad',
                 'daily': 'Daily Reward',
+                'daily_goal': 'Daily Goal Reward',
+                'weekly_goal': 'Weekly Goal Reward',
                 'wheel': 'Wheel Spin',
                 'achievement': 'Achievement Unlocked',
                 'task': 'Task Completed',
@@ -340,6 +344,8 @@
 
         function getDescription(tx) {
             switch(tx.type) {
+                case 'daily_goal': return 'Reward for reaching the daily ad progress goal';
+                case 'weekly_goal': return 'Reward for reaching the weekly ad progress goal';
                 case 'referral_commission': return `2% commission from ${tx.commission_from || 'a referred user'}`;
                 case 'referral_bonus': return `Bonus for inviting ${tx.referral_name || 'a friend'}`;
                 case 'tournament_prize': return `Weekly tournament prize`;
@@ -355,6 +361,8 @@
             const icons = {
                 'ad': 'fa-play-circle',
                 'daily': 'fa-calendar-check',
+                'daily_goal': 'fa-bullseye',
+                'weekly_goal': 'fa-trophy',
                 'wheel': 'fa-dharmachakra',
                 'achievement': 'fa-medal',
                 'task': 'fa-tasks',
