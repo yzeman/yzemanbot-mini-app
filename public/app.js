@@ -324,12 +324,87 @@ function showNotification(msg, isError = false) {
 window.showNotification = showNotification;
 
 function showCelebration(msg, coins) {
-    const celebration = document.createElement('div');
-    celebration.style.cssText = `position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 10000; display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto; animation: fadeIn 0.3s ease;`;
-    celebration.innerHTML = `<div style="font-size: 80px; margin-bottom: 20px; animation: bounce 0.5s;">🎉</div><div style="font-size: 24px; margin-bottom: 10px;">${msg}</div><div style="font-size: 48px; font-weight: bold; color: #FFD700; margin-bottom: 20px;">+${coins.toFixed(3)} COINS!</div><button id="closeCelebration" style="margin-top: 30px; background: #4CAF50; color: white; border: none; padding: 12px 40px; border-radius: 30px; font-size: 16px; cursor: pointer;">AWESOME!</button>`;
-    document.body.appendChild(celebration);
-    document.getElementById('closeCelebration').onclick = () => celebration.remove();
-    setTimeout(() => celebration.remove(), 5000);
+    document.querySelector('.ad-reward-celebration')?.remove();
+    if (!document.getElementById('adRewardCelebrationStyles')) {
+        const style = document.createElement('style');
+        style.id = 'adRewardCelebrationStyles';
+        style.textContent = `
+            .ad-reward-celebration { position:fixed; inset:0; z-index:10000; display:flex; align-items:center; justify-content:center; padding:22px; background:rgba(3,8,20,.84); backdrop-filter:blur(9px); animation:adRewardFade .22s ease both; }
+            .ad-reward-card { position:relative; width:min(100%,340px); overflow:hidden; padding:28px 23px 24px; border:1px solid rgba(255,215,0,.45); border-radius:25px; background:linear-gradient(155deg,#1b2d4d,#0b1428 76%); color:#fff; text-align:center; box-shadow:0 20px 65px rgba(0,0,0,.5),0 0 38px rgba(255,202,40,.13); animation:adRewardPop .28s cubic-bezier(.2,.9,.25,1.2) both; }
+            .ad-reward-card::before { content:""; position:absolute; inset:-55% -25%; pointer-events:none; background:radial-gradient(circle,rgba(255,215,0,.2),transparent 58%); animation:adRewardGlow 2.5s ease-in-out infinite alternate; }
+            .ad-reward-card > * { position:relative; z-index:1; }
+            .ad-reward-icon { width:92px; height:92px; margin:0 auto 15px; display:grid; place-items:center; border-radius:50%; border:3px solid #ffe88a; color:#704900; font-size:39px; background:radial-gradient(circle at 32% 25%,#fff6bd,#ffd43b 49%,#d99a00); box-shadow:0 0 0 8px rgba(255,215,0,.1),0 10px 28px rgba(255,190,0,.28); animation:adRewardCoin 1.15s ease-in-out infinite; }
+            .ad-reward-kicker { margin:0 0 5px; color:#f5cf62; font-size:11px; font-weight:800; letter-spacing:2px; text-transform:uppercase; }
+            .ad-reward-title { margin:0 0 8px; color:#ffe27a; font-size:24px; font-weight:900; line-height:1.2; }
+            .ad-reward-message { margin:0 auto 12px; max-width:270px; color:#cbd5e1; font-size:13px; line-height:1.45; }
+            .ad-reward-value { margin:0 0 7px; color:#fff; font-size:36px; font-weight:950; letter-spacing:.2px; text-shadow:0 2px 18px rgba(255,207,64,.2); }
+            .ad-reward-unit { color:#f5cf62; font-size:12px; font-weight:800; letter-spacing:1.5px; }
+            .ad-reward-divider { width:62px; height:2px; margin:15px auto; border-radius:2px; background:linear-gradient(90deg,transparent,#f5cf62,transparent); }
+            .ad-reward-close { width:100%; margin-top:17px; padding:13px 18px; border:0; border-radius:13px; color:#261900; background:linear-gradient(100deg,#ffe27a,#f3ad18); font-size:14px; font-weight:900; cursor:pointer; box-shadow:0 5px 18px rgba(245,169,0,.2); }
+            .ad-reward-spark { position:absolute; z-index:2; top:50%; left:50%; pointer-events:none; font-size:20px; animation:adRewardBurst 1.1s ease-out forwards; }
+            @keyframes adRewardFade { from{opacity:0}to{opacity:1} }
+            @keyframes adRewardPop { from{opacity:0;transform:translateY(18px) scale(.86)}to{opacity:1;transform:translateY(0) scale(1)} }
+            @keyframes adRewardGlow { from{transform:translateX(-7%);opacity:.5}to{transform:translateX(7%);opacity:1} }
+            @keyframes adRewardCoin { 0%,100%{transform:rotateY(0) scale(1)}50%{transform:rotateY(18deg) scale(1.05)} }
+            @keyframes adRewardBurst { 0%{transform:translate(-50%,-50%) scale(.5);opacity:1}100%{transform:translate(calc(-50% + var(--sx)),calc(-50% + var(--sy))) rotate(170deg) scale(1.2);opacity:0} }
+            @media(prefers-reduced-motion:reduce){.ad-reward-celebration,.ad-reward-card,.ad-reward-card::before,.ad-reward-icon,.ad-reward-spark{animation:none!important}}
+        `;
+        document.head.appendChild(style);
+    }
+    const amount = Number(coins);
+    const safeAmount = Number.isFinite(amount) ? amount : 0;
+    const overlay = document.createElement('div');
+    overlay.className = 'ad-reward-celebration';
+    overlay.setAttribute('role','dialog');
+    overlay.setAttribute('aria-modal','true');
+    overlay.setAttribute('aria-label','Ad reward celebration');
+    const card = document.createElement('div');
+    card.className = 'ad-reward-card';
+    const icon = document.createElement('div');
+    icon.className = 'ad-reward-icon';
+    icon.setAttribute('aria-hidden','true');
+    icon.innerHTML = '<i class="fas fa-coins"></i>';
+    const kicker = document.createElement('p');
+    kicker.className = 'ad-reward-kicker';
+    kicker.textContent = 'YzemanBot • Watch & Earn';
+    const title = document.createElement('h2');
+    title.className = 'ad-reward-title';
+    title.textContent = 'Reward Unlocked!';
+    const message = document.createElement('p');
+    message.className = 'ad-reward-message';
+    message.textContent = String(msg || 'Ad Completed!');
+    const value = document.createElement('p');
+    value.className = 'ad-reward-value';
+    value.textContent = '+' + safeAmount.toFixed(3);
+    const unit = document.createElement('div');
+    unit.className = 'ad-reward-unit';
+    unit.textContent = 'COINS EARNED';
+    const divider = document.createElement('div');
+    divider.className = 'ad-reward-divider';
+    const closeButton = document.createElement('button');
+    closeButton.className = 'ad-reward-close';
+    closeButton.type = 'button';
+    closeButton.textContent = 'Awesome!';
+    card.append(icon,kicker,title,message,value,unit,divider,closeButton);
+    overlay.appendChild(card);
+    const close = () => { overlay.remove(); document.removeEventListener('keydown',onKeyDown); };
+    const onKeyDown = event => { if(event.key === 'Escape') close(); };
+    closeButton.addEventListener('click',close);
+    overlay.addEventListener('click',event => { if(event.target === overlay) close(); });
+    document.addEventListener('keydown',onKeyDown);
+    document.body.appendChild(overlay);
+    ['🪙','✨','💛','🪙','✦','💰','✨','🪙'].forEach((symbol,index) => {
+        const spark=document.createElement('span');
+        spark.className='ad-reward-spark';
+        spark.textContent=symbol;
+        const angle=(Math.PI*2*index)/8;
+        spark.style.setProperty('--sx',`${Math.cos(angle)*145}px`);
+        spark.style.setProperty('--sy',`${Math.sin(angle)*125}px`);
+        card.appendChild(spark);
+        window.setTimeout(()=>spark.remove(),1200);
+    });
+    closeButton.focus({preventScroll:true});
+    window.setTimeout(close,5000);
 }
 
 async function apiCall(endpoint, data = null) {
