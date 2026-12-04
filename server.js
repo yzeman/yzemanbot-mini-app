@@ -2376,7 +2376,7 @@ app.post('/api/leaderboard/top-earners', verifyTelegramData, async (req, res) =>
     const requestedTier = String(req.body?.tier || 'all');
     const tier = ['Fresher', 'Brute', 'Silver', 'Gold', 'Platinum'].includes(requestedTier) ? requestedTier : 'all';
     const telegramId = req.telegramUser.id;
-    const types = ['ad', 'daily', 'wheel', 'achievement', 'task', 'referral_commission', 'bonus', 'admin_add'];
+    const types = ['ad', 'daily', 'daily_goal', 'weekly_goal', 'wheel', 'achievement', 'task', 'referral_commission', 'bonus', 'admin_add'];
     const base = `
       WITH totals AS (
         SELECT u.id, u.username, u.first_name, u.photo_url, u.tier, u.referrals,
@@ -2633,7 +2633,7 @@ app.post('/api/tournament/standings', verifyTelegramData, async (req, res) => {
       JOIN users u ON tp.user_id = u.id
       LEFT JOIN ad_rewards ar ON u.id = ar.user_id 
         AND ar.created_at >= $2
-        AND ar.ad_type IN ('ad', 'daily', 'wheel', 'task')
+        AND ar.ad_type IN ('ad', 'daily', 'daily_goal', 'weekly_goal', 'wheel', 'task')
       WHERE tp.tournament_id = $1
       GROUP BY u.id
       ORDER BY weekly_coins DESC
