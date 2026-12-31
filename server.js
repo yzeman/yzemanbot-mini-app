@@ -3936,8 +3936,17 @@ app.post('/api/admin/broadcast', verifyAdmin, async (req, res) => {
       channelSent: false
     };
     
-    async function sendTelegramMessage(chatId, isChannel = false) {
+    function escapeMarkdownName(value) {
+      return String(value || 'there').replace(/([_*\x60[\\])/g, '\\$1');
+    }
+
+    function personalizeMessage(text, firstName) {
+      return String(text).replace(/\{first_name\}/gi, escapeMarkdownName(firstName));
+    }
+
+    async function sendTelegramMessage(chatId, isChannel = false, firstName = null) {
       let method = 'sendMessage';
+      const outgoingMessage = isChannel ? message : personalizeMessage(message, firstName);
       const telegramBody = {
         chat_id: chatId,
         parse_mode: 'Markdown',
@@ -3947,14 +3956,14 @@ app.post('/api/admin/broadcast', verifyAdmin, async (req, res) => {
       if (videoUrl) {
         method = 'sendVideo';
         telegramBody.video = videoUrl;
-        telegramBody.caption = message;
+        telegramBody.caption = outgoingMessage;
         telegramBody.supports_streaming = true;
       } else if (imageUrl) {
         method = 'sendPhoto';
         telegramBody.photo = imageUrl;
-        telegramBody.caption = message;
+        telegramBody.caption = outgoingMessage;
       } else {
-        telegramBody.text = message;
+        telegramBody.text = outgoingMessage;
       }
       
       const keyboard = buildKeyboard(isChannel);
@@ -3975,11 +3984,11 @@ app.post('/api/admin/broadcast', verifyAdmin, async (req, res) => {
     // SEND TO USERS
     // ============================================
     if (target === 'users' || target === 'both') {
-      const users = await pool.query('SELECT telegram_id FROM users WHERE telegram_id IS NOT NULL');
+      const users = await pool.query('SELECT telegram_id, first_name FROM users WHERE telegram_id IS NOT NULL');
       
       for (const user of users.rows) {
         try {
-          const res = await sendTelegramMessage(user.telegram_id, false);
+          const res = await sendTelegramMessage(user.telegram_id, false, user.first_name);
           if (res.ok) {
             result.usersSent++;
           } else {
@@ -4032,6 +4041,22 @@ app.post('/api/admin/test-broadcast', async (req, res) => {
     
     const isChannel = target === 'channel';
     const chatId = isChannel ? CHANNEL_USERNAME : parseInt(testTelegramId);
+    let outgoingMessage = message;
+
+    if (!isChannel) {
+      if (!Number.isSafeInteger(chatId)) {
+        return res.status(400).json({ success: false, error: 'Enter a valid Telegram ID' });
+      }
+      const testUser = await pool.query(
+        'SELECT first_name FROM users WHERE telegram_id = $1 LIMIT 1',
+        [chatId]
+      );
+      if (!testUser.rows.length) {
+        return res.status(404).json({ success: false, error: 'This Telegram ID is not registered in Yzemanbot' });
+      }
+      const firstName = String(testUser.rows[0].first_name || 'there').replace(/([_*\x60[\\])/g, '\\$1');
+      outgoingMessage = String(message).replace(/\{first_name\}/gi, firstName);
+    }
     
     // Build inline keyboard
     const inlineKeyboard = [];
@@ -4056,14 +4081,14 @@ app.post('/api/admin/test-broadcast', async (req, res) => {
     if (videoUrl) {
       method = 'sendVideo';
       telegramBody.video = videoUrl;
-      telegramBody.caption = message;
+      telegramBody.caption = outgoingMessage;
       telegramBody.supports_streaming = true;
     } else if (imageUrl) {
       method = 'sendPhoto';
       telegramBody.photo = imageUrl;
-      telegramBody.caption = message;
+      telegramBody.caption = outgoingMessage;
     } else {
-      telegramBody.text = message;
+      telegramBody.text = outgoingMessage;
     }
     
     if (inlineKeyboard.length > 0) {
