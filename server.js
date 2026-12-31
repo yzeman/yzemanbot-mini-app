@@ -3937,7 +3937,11 @@ app.post('/api/admin/broadcast', verifyAdmin, async (req, res) => {
     };
     
     function escapeMarkdownName(value) {
-      return String(value || 'there').replace(/([_*\x60[\\])/g, '\\$1');
+      let name = String(value || 'there');
+      for (const character of ['_', '*', '`', '[']) {
+        name = name.split(character).join('\\' + character);
+      }
+      return name;
     }
 
     function personalizeMessage(text, firstName) {
@@ -4054,7 +4058,10 @@ app.post('/api/admin/test-broadcast', async (req, res) => {
       if (!testUser.rows.length) {
         return res.status(404).json({ success: false, error: 'This Telegram ID is not registered in Yzemanbot' });
       }
-      const firstName = String(testUser.rows[0].first_name || 'there').replace(/([_*\x60[\\])/g, '\\$1');
+      let firstName = String(testUser.rows[0].first_name || 'there');
+      for (const character of ['_', '*', '`', '[']) {
+        firstName = firstName.split(character).join('\\' + character);
+      }
       outgoingMessage = String(message).replace(/\{first_name\}/gi, firstName);
     }
     
